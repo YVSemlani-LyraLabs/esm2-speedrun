@@ -1,0 +1,61 @@
+hydra:
+  job:
+    chdir: false
+  run:
+    dir: .
+  output_subdir: null
+
+# Model: loads ./esm2-8M.json via model_tag + config_name
+model_tag: .
+config_name: esm2-8M
+
+# Training loop
+num_train_steps: 500_000
+validate_every_n_steps: 1_000
+log_every_n_steps: 100
+
+# Optimizer (torch.optim.AdamW)
+adamw_kwargs:
+  lr: 4e-4
+  fused: true
+  betas: [0.9, 0.98]
+  eps: 1e-8
+  weight_decay: 0.01
+
+# LR scheduler (linear warmup)
+lr_scheduler_kwargs:
+  num_warmup_steps: 2_000
+  num_training_steps: ${num_train_steps}
+
+# Train dataloader
+train_dataset:
+  tokenizer_name: tokenizer
+  load_dataset_kwargs:
+    path: parquet
+    split: train
+    data_files: data/esm2_data/train_uniref90_pooled_old/*.parquet
+    streaming: true
+  micro_batch_size: 256
+  num_workers: 64
+  max_seq_length: 1024
+  seed: 42
+  use_sequence_packing: false
+  sequence_packing_pad_to_multiple_of: null
+
+# Validation dataloader (finite)
+validation_dataset:
+  tokenizer_name: ${train_dataset.tokenizer_name}
+  load_dataset_kwargs:
+    path: parquet
+    split: train
+    data_files: data/esm2_data/validation_sharded/*.parquet
+  micro_batch_size: 256
+  num_workers: 64
+  max_seq_length: ${train_dataset.max_seq_length}
+  seed: 42
+  use_sequence_packing: false
+  sequence_packing_pad_to_multiple_of: null
+
+logger:
+  frequency: 100
+
